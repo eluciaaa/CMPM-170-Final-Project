@@ -28,11 +28,12 @@ class Play extends Phaser.Scene {
         this.load.image('centipedeTail2', 'catterpillar tail 2.png')
 
         //powerups
-        //multishot powerup assets
         this.load.image('multishot1', 'multishot 1.png')
         this.load.image('multishot2', 'multishot 2.png')
         this.load.image('slowCaterpillar1', 'slow catterpillar 1.png')
         this.load.image('slowCaterpillar2', 'slow catterpillar 2.png')
+        this.load.image('speedUpBall1', 'speed up ball 1.png')
+        this.load.image('speedUpBall2', 'speed up ball 2.png')
     }
 
     create() {
@@ -135,6 +136,12 @@ class Play extends Phaser.Scene {
         this.slowCaterpillarDuration = 8000
         this.slowCaterpillarMultiplier = 0.5
         this.slowCaterpillarChance = 0.12
+        this.bounceSpeedBoostActive = false
+        this.bounceSpeedBoostTimer = null
+        this.bounceSpeedBoostDuration = 7000
+        this.bounceSpeedBonus = 0
+        this.bounceSpeedIncrease = 50
+        this.speedBoostChance = 0.12
 
         //again keeping all logic same, but passing it onto all active balls
         this.physics.world.on('worldbounds', (body, up, down, left, right) => {
@@ -182,7 +189,6 @@ class Play extends Phaser.Scene {
             frameRate: 4,
             repeat: -1
         })
-        //multishot segment animation
         if (!this.anims.exists('multishotAnim')) {
             this.anims.create({
                 key: 'multishotAnim',
@@ -205,7 +211,18 @@ class Play extends Phaser.Scene {
                 repeat: -1
             })
         }
-        
+        if (!this.anims.exists('speedUpBallAnim')) {
+            this.anims.create({
+                key: 'speedUpBallAnim',
+                frames: [
+                    { key: 'speedUpBall1' },
+                    { key: 'speedUpBall2' }
+                ],
+                frameRate: 4,
+                repeat: -1
+            })
+        }
+
         //spiral movement settings
         this.spiralAngle = 0
         this.spiralRadius = Math.max(width, height) * 0.55 //markus eger lowk W pull
@@ -229,6 +246,7 @@ class Play extends Phaser.Scene {
             let animation = 'centipedeBodyAnim'
             let isMultishot = false
             let isSlowCaterpillar = false
+            let isSpeedBoost = false
 
             if (i === 0) {
                 sprite = 'centipedeHead'
@@ -248,6 +266,10 @@ class Play extends Phaser.Scene {
                     sprite = 'slowCaterpillar1'
                     animation = 'slowCaterpillarAnim'
                     isSlowCaterpillar = true
+                } else if (powerupRoll < this.multishotChance + this.slowCaterpillarChance + this.speedBoostChance) {
+                    sprite = 'speedUpBall1'
+                    animation = 'speedUpBallAnim'
+                    isSpeedBoost = true
                 }
             }
 
@@ -264,7 +286,8 @@ class Play extends Phaser.Scene {
             //store whether this segment contains multishot
             segment.isMultishot = isMultishot
             segment.isSlowCaterpillar = isSlowCaterpillar
-            previousWasPowerup = isMultishot || isSlowCaterpillar
+            segment.isSpeedBoost = isSpeedBoost
+            previousWasPowerup = isMultishot || isSlowCaterpillar || isSpeedBoost
 
             segment.pathIndex = i
             segment.targetPathIndex = i
@@ -860,8 +883,8 @@ class Play extends Phaser.Scene {
 
         const limitedSpeed = Phaser.Math.Clamp(
             speed,
-            this.ballMinSpeed * speedMultiplier,
-            this.ballMaxSpeed * speedMultiplier
+            this.ballMinSpeed * speedMultiplier + this.bounceSpeedBonus,
+            this.ballMaxSpeed * speedMultiplier + this.bounceSpeedBonus
         )
 
         this.setBallVelocityAtSpeed(
@@ -895,9 +918,27 @@ class Play extends Phaser.Scene {
         this.setBallVelocityAtSpeed(
             velocityX,
             velocityY,
-            this.ballSpeed * this.ballFireSpeedMultiplier,
+            this.ballSpeed * this.ballFireSpeedMultiplier + this.bounceSpeedBonus,
             ball
         )
+        this.increaseBallSpeedOnBounce()
+    }
+
+    increaseBallSpeedOnBounce() {
+        if (!this.bounceSpeedBoostActive) {
+            return
+        }
+
+        this.bounceSpeedBonus += this.bounceSpeedIncrease
+        for (const ball of this.balls) {
+            const speed = Math.hypot(ball.body.velocity.x, ball.body.velocity.y)
+            this.setBallVelocityAtSpeed(
+                ball.body.velocity.x,
+                ball.body.velocity.y,
+                speed + this.bounceSpeedIncrease,
+                ball
+            )
+        }
     }
 
     setBallVelocityAtSpeed(velocityX, velocityY, speed, ball = this.ball) {
@@ -927,7 +968,7 @@ class Play extends Phaser.Scene {
         this.setBallVelocityAtSpeed(
             toCenterX,
             toCenterY,
-            this.ballSpeed,
+            this.ballSpeed + this.bounceSpeedBonus,
             ball
         )
     }
@@ -1095,6 +1136,36 @@ class Play extends Phaser.Scene {
         )
     }
 
+    activateBounceSpeedBoost() {
+        this.showPowerupPopup('Speed Up Balls!', '#55ff55')
+        this.playPowerupSound()
+        if (this.bounceSpeedBoostTimer) {
+            this.bounceSpeedBoostTimer.remove(false)
+        }
+
+        this.bounceSpeedBoostActive = true
+        this.bounceSpeedBoostTimer = this.time.delayedCall(
+            this.bounceSpeedBoostDuration,
+            () => {
+                this.bounceSpeedBoostActive = false
+                this.bounceSpeedBonus = 0
+                this.bounceSpeedBoostTimer = null
+
+                for (const ball of this.balls) {
+                    const speedMultiplier = ball.fireActive
+                        ? this.ballFireSpeedMultiplier
+                        : 1
+                    this.setBallVelocityAtSpeed(
+                        ball.body.velocity.x,
+                        ball.body.velocity.y,
+                        this.ballSpeed * speedMultiplier,
+                        ball
+                    )
+                }
+            }
+        )
+    }
+
     checkPaddleCollision(ball = this.ball) {
         const radialX = Math.cos(this.paddleOrbitAngle)
         const radialY = Math.sin(this.paddleOrbitAngle)
@@ -1159,6 +1230,7 @@ class Play extends Phaser.Scene {
         const outgoingX = normalX * Math.cos(spread) + tangentX * Math.sin(spread)
         const outgoingY = normalY * Math.cos(spread) + tangentY * Math.sin(spread)
         this.setBallVelocityAtSpeed(outgoingX, outgoingY, speed, ball)
+        this.increaseBallSpeedOnBounce()
         this.paddleHit.play()
     }
 
@@ -1231,6 +1303,7 @@ class Play extends Phaser.Scene {
                 //check if the destroyed segment contains multishot
                 const wasMultishot = segment.isMultishot
                 const wasSlowCaterpillar = segment.isSlowCaterpillar
+                const wasSpeedBoost = segment.isSpeedBoost
 
                 //save the destroyed segment's position
                 const spawnX = segment.x
@@ -1250,6 +1323,9 @@ class Play extends Phaser.Scene {
                 }
                 if (wasSlowCaterpillar) {
                     this.activateSlowCaterpillar()
+                }
+                if (wasSpeedBoost) {
+                    this.activateBounceSpeedBoost()
                 }
 
                 //animate segments to fill the gap
@@ -1277,6 +1353,9 @@ class Play extends Phaser.Scene {
             }
             else if (segment.isSlowCaterpillar) {
                 animation = 'slowCaterpillarAnim'
+            }
+            else if (segment.isSpeedBoost) {
+                animation = 'speedUpBallAnim'
             }
             else if (index === 0) {
                 animation = 'centipedeHeadAnim'
