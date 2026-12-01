@@ -163,11 +163,23 @@ class Play extends Phaser.Scene {
         //adding smaller centipede mechanic:
         //mini-centipedes created when a segment is destroyed
         this.miniCentipedes = []
-
+        //changing movement to orbit then dive
         this.miniSegmentCount = 2
         this.miniScale = 4
+
+        //approach settings
         this.miniStartSpeed = 250
-        this.miniMaxSpeed = 700
+        this.miniOrbitRadius = 400
+
+        //orbit settings
+        this.miniOrbitSpeed = 1.4
+        this.miniOrbitMinDuration = 1500
+        this.miniOrbitMaxDuration = 2500
+
+        //dive bomb settings
+        this.miniWarningDuration = 750
+        this.miniDiveSpeed = 300
+        this.miniMaxSpeed = 550
         this.miniAcceleration = 250
 
         //animations
@@ -539,23 +551,12 @@ class Play extends Phaser.Scene {
     checkZoneContacts() {
         const centerX = width / 2
         const centerY = height / 2
-        const miniTouchesWarningZone = this.miniCentipedes.some(mini =>
-            mini.segments.some(segment => {
-                const segmentRadius = Math.min(
-                    segment.displayWidth,
-                    segment.displayHeight
-                ) * 0.5
-                const distance = Phaser.Math.Distance.Between(
-                    segment.x,
-                    segment.y,
-                    centerX,
-                    centerY
-                )
-
-                return distance <= this.warningZoneRadius + segmentRadius
-            })
+        const miniPreparingAttack = this.miniCentipedes.some(
+            mini => mini.state === 'warning' ||
+                    mini.state === 'dive'
         )
-        this.setMiniWarningFlash(miniTouchesWarningZone)
+
+        this.setMiniWarningFlash(miniPreparingAttack)
 
         const checkSegment = (segment) => {
             const segmentRadius = Math.min(segment.displayWidth, segment.displayHeight) * 0.5
@@ -588,8 +589,8 @@ class Play extends Phaser.Scene {
         if (active && !this.miniWarningTween) {
             this.miniWarningTween = this.tweens.add({
                 targets: this.miniWarningFlash,
-                alpha: 0.55,
-                duration: 220,
+                alpha: 0.20,
+                duration: 450,
                 yoyo: true,
                 repeat: -1,
                 ease: 'Sine.easeInOut'
@@ -1436,7 +1437,23 @@ class Play extends Phaser.Scene {
             directionX: directionX,
             directionY: directionY,
             speed: this.miniStartSpeed,
-            ballCollisionArmed: false
+            ballCollisionArmed: false,
+
+            //movement states
+            state: 'approach',
+            stateElapsed: 0,
+
+            orbitDirection: Math.random() < 0.5 ? -1 : 1,
+
+            orbitDuration: Phaser.Math.Between(
+                this.miniOrbitMinDuration,
+                this.miniOrbitMaxDuration
+            ),
+
+            orbitRadius: Math.max(
+                this.miniOrbitRadius,
+                this.paddleOrbitRadius + 100
+            )
         })
     }
 
@@ -1578,31 +1595,131 @@ class Play extends Phaser.Scene {
         const centerX = width / 2
         const centerY = height / 2
 
-        for (let i = this.miniCentipedes.length - 1; i >= 0; i--) {
-            const mini = this.miniCentipedes[i]
-            // Accelerate toward the planet
-            mini.speed = Math.min(
-                mini.speed + this.miniAcceleration * dt,
-                this.miniMaxSpeed
-            )
-
-            // Move all segments toward the planet
-            for (const segment of mini.segments) {
-                segment.x += mini.directionX * mini.speed * dt
-                segment.y += mini.directionY * mini.speed * dt
-            }
-
+        for (const mini of this.miniCentipedes) {
             const head = mini.segments[0]
 
-            // Check if head reaches planet
-            const distance = Phaser.Math.Distance.Between(
-                head.x, head.y, centerX, centerY
-            )
+            mini.stateElapsed += delta
 
-            if (distance <= this.planetRadius) {
-                this.pauseAtPlanet()
-                break
+            const oldX = head.x
+            const oldY = head.y
+
+            const offsetX = head.x - centerX
+            const offsetY = head.y - centerY
+
+            const distance = Math.hypot(offsetX, offsetY)
+            const angle = Math.atan2(offsetY, offsetX)
+
+            let nextX = head.x
+            let nextY = head.y
+
+            //STATE 1: Approach the planet
+            if (mini.state === 'approach') {
+
+                const nextRadius = Math.max(
+                    mini.orbitRadius,
+                    distance - this.miniStartSpeed * dt
+                )
+
+                if (distance > mini.orbitRadius) {
+                    nextX = centerX + Math.cos(angle) * nextRadius
+                    nextY = centerY + Math.sin(angle) * nextRadius
+                }
+
+                if (distance <= mini.orbitRadius ||
+                    nextRadius <= mini.orbitRadius) {
+
+                    mini.state = 'orbit'
+                    mini.stateElapsed = 0
+
+                    //avoid teleporting if spawned closer
+                    mini.orbitRadius = Math.min(
+                        distance,
+                        mini.orbitRadius
+                    )
+                }
             }
+
+            //STATE 2: Orbit around the planet
+            else if (mini.state === 'orbit') {
+
+                const nextAngle = angle +
+                    this.miniOrbitSpeed *
+                    mini.orbitDirection * dt
+
+                nextX = centerX +
+                    Math.cos(nextAngle) * mini.orbitRadius
+
+                nextY = centerY +
+                    Math.sin(nextAngle) * mini.orbitRadius
+
+                if (mini.stateElapsed >= mini.orbitDuration) {
+                    mini.state = 'warning'
+                    mini.stateElapsed = 0
+                }
+            }
+
+            //STATE 3: Prepare to dive bomb
+            else if (mini.state === 'warning') {
+
+                //face the planet and turn red
+                for (const segment of mini.segments) {
+                    segment.setTint(0xff5555)
+                }
+
+                if (mini.stateElapsed >= this.miniWarningDuration) {
+                    mini.state = 'dive'
+                    mini.stateElapsed = 0
+                    mini.speed = this.miniDiveSpeed
+                }
+            }
+
+            //STATE 4: Dive bomb toward the planet
+            else if (mini.state === 'dive') {
+
+                mini.speed = Math.min(
+                    mini.speed + this.miniAcceleration * dt,
+                    this.miniMaxSpeed
+                )
+
+                const nextRadius = Math.max(
+                    0,
+                    distance - mini.speed * dt
+                )
+
+                nextX = centerX + Math.cos(angle) * nextRadius
+                nextY = centerY + Math.sin(angle) * nextRadius
+            }
+
+            //calculate movement direction
+            const moveX = nextX - oldX
+            const moveY = nextY - oldY
+
+            let movementAngle = Math.atan2(moveY, moveX)
+
+            //face the planet before diving
+            if (mini.state === 'warning' ||
+                mini.state === 'dive') {
+
+                movementAngle = Math.atan2(
+                    centerY - nextY,
+                    centerX - nextX
+                )
+            }
+
+            const spacing = 32 * this.miniScale * 0.7
+
+            //update the head and tail positions
+            mini.segments.forEach((segment, index) => {
+
+                segment.setPosition(
+                    nextX - Math.cos(movementAngle) * spacing * index,
+                    nextY - Math.sin(movementAngle) * spacing * index
+                )
+
+                segment.setRotation(
+                    movementAngle - Math.PI / 2
+                )
+            })
         }
     }
 
