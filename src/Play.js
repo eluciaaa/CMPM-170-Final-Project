@@ -172,15 +172,15 @@ class Play extends Phaser.Scene {
         this.miniOrbitRadius = 400
 
         //orbit settings
-        this.miniOrbitSpeed = 2.8
+        this.miniOrbitSpeed = 5.5
         this.miniOrbitMinDuration = 1500
-        this.miniOrbitMaxDuration = 4500
+        this.miniOrbitMaxDuration = 6000
 
         //dive bomb settings
         this.miniWarningDuration = 750
-        this.miniDiveSpeed = 500
-        this.miniMaxSpeed = 850
-        this.miniAcceleration = 400
+        this.miniDiveSpeed = 1000
+        this.miniMaxSpeed = 1200
+        this.miniAcceleration = 800
 
         //animations
         this.anims.create({
