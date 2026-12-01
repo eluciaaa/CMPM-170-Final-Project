@@ -384,7 +384,7 @@ class Play extends Phaser.Scene {
         //title
         const title = addText(
             centerY - 290,
-            'CATTIPEDE',
+            'CATTERPILLAR',
             80,
             '#ff9ed6'
         )
@@ -407,7 +407,7 @@ class Play extends Phaser.Scene {
 
         const objectiveText = addText(
             centerY - 95,
-            'Bounce the ball into the Cattipede \nHit the ball into the wall to power it up',
+            'Bounce the ball into the CATTERPILLAR \nHit the ball into the wall to power it up',
             24,
             '#ffffff'
         )
@@ -437,7 +437,7 @@ class Play extends Phaser.Scene {
 
         const warningText = addText(
             centerY + 135,
-            'Destroyed segments release mini-Cattipedes!\n' +
+            'Destroyed segments release mini-Catterpillars!\n' +
             'Block them before they reach and destroy the planet.',
             22,
             '#ffffff'
@@ -698,7 +698,7 @@ class Play extends Phaser.Scene {
         // Explanation
         const message = addText(
             centerY - 15,
-            'The Cattipedes ate the planet!\n' +
+            'The Catterpillars ate the planet!\n' +
             'Your defense has failed.',
             20,
             '#ffffff'
@@ -804,7 +804,7 @@ class Play extends Phaser.Scene {
         // Victory message
         const message = addText(
             centerY - 15,
-            'You successfully defeated the Cattipede!\n' +
+            'You successfully defeated the Catterpillar!\n' +
             'All threats have been eliminated.',
             26,
             '#ffffff'
