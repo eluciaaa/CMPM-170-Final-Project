@@ -172,7 +172,7 @@ class Play extends Phaser.Scene {
         this.miniOrbitRadius = 400
 
         //orbit settings
-        this.miniOrbitSpeed = 5.5
+        this.miniOrbitSpeed = 4.2
         this.miniOrbitMinDuration = 1500
         this.miniOrbitMaxDuration = 6000
 
