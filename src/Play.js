@@ -7,7 +7,9 @@ class Play extends Phaser.Scene {
         //image assets
         this.load.path = './assets/'
         this.load.image('ball', 'ball.png')
-        this.load.image('ballfire', 'ballfire.png')
+        this.load.image('fireball1', 'fireball1.png')
+        this.load.image('fireball2', 'fireball2.png')
+        this.load.image('fireball3', 'fireball3.png')
         this.load.image('paddle', 'curved_paddle.png')
         this.load.image('bg', 'capstone bg.png')
 
@@ -201,6 +203,18 @@ class Play extends Phaser.Scene {
             frameRate: 4,
             repeat: -1
         })
+        if (!this.anims.exists('ballFireAnim')) {
+            this.anims.create({
+                key: 'ballFireAnim',
+                frames: [
+                    { key: 'fireball1' },
+                    { key: 'fireball2' },
+                    { key: 'fireball3' }
+                ],
+                frameRate: 4,
+                repeat: -1
+            })
+        }
         if (!this.anims.exists('multishotAnim')) {
             this.anims.create({
                 key: 'multishotAnim',
@@ -545,6 +559,14 @@ class Play extends Phaser.Scene {
 
         this.checkMiniPaddleCollision()
         this.checkZoneContacts()
+        //flip the fireball art so it points in the right direction
+        for (const ball of this.balls) {
+            if (ball.fireActive) {
+                ball.setRotation(
+                    Math.atan2(ball.body.velocity.y, ball.body.velocity.x) - Math.PI / 2
+                )
+            }
+        }
         this.checkVictory()
     }
 
@@ -899,7 +921,7 @@ class Play extends Phaser.Scene {
     bounceBallAtEdge(up, down, left, right, ball = this.ball) {
         ball.fireActive = true
         ball.firePenetrations = 1
-        ball.setTexture('ballfire')
+        ball.play('ballFireAnim')
 
         let velocityX = Phaser.Math.FloatBetween(-1, 1)
         let velocityY = Phaser.Math.FloatBetween(-1, 1)
@@ -964,6 +986,7 @@ class Play extends Phaser.Scene {
 
         ball.fireActive = false
         ball.firePenetrations = 0
+        ball.stop()
         ball.setTexture('ball')
 
         this.setBallVelocityAtSpeed(
@@ -1348,7 +1371,13 @@ class Play extends Phaser.Scene {
         this.centipede.forEach((segment, index) => {
             let animation = 'centipedeBodyAnim'
 
-            //preserve multishot segments
+            const isEndSegment = index === 0 || index === tailIndex
+            if (isEndSegment) {
+                segment.isMultishot = false
+                segment.isSlowCaterpillar = false
+                segment.isSpeedBoost = false
+            }
+
             if (segment.isMultishot) {
                 animation = 'multishotAnim'
             }
