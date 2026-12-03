@@ -131,19 +131,19 @@ class Play extends Phaser.Scene {
         this.multishotActive = false
         this.multishotTimer = null
         this.multishotDuration = 8000
-        this.multishotChance = 0.12 //12% of segments are multishot
+        this.multishotChance = 0.10 //10% of segments are multishot
         this.powerupPopup = null
         this.slowCaterpillarActive = false
         this.slowCaterpillarTimer = null
         this.slowCaterpillarDuration = 8000
         this.slowCaterpillarMultiplier = 0.5
-        this.slowCaterpillarChance = 0.12
+        this.slowCaterpillarChance = 0.10
         this.bounceSpeedBoostActive = false
         this.bounceSpeedBoostTimer = null
         this.bounceSpeedBoostDuration = 7000
         this.bounceSpeedBonus = 0
         this.bounceSpeedIncrease = 50
-        this.speedBoostChance = 0.12
+        this.speedBoostChance = 0.10
 
         //again keeping all logic same, but passing it onto all active balls
         this.physics.world.on('worldbounds', (body, up, down, left, right) => {
